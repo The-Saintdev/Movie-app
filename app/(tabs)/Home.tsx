@@ -1,26 +1,28 @@
+// import movie from "@/app/movie";
+import { useRouter } from "expo-router";
+import React, { useEffect, useState } from "react";
 import {
-  ActivityIndicator,
-  StyleSheet,
-  Text,
-  View,
-  TouchableOpacity,
-  TextInput,
-  Image,
-  FlatList,
+    ActivityIndicator,
+    FlatList,
+    Image,
+    StyleSheet,
+    Text,
+    TextInput,
+    TouchableOpacity,
+    View,
 } from "react-native";
-import React, { useState } from "react";
 import { SafeAreaView } from "react-native-safe-area-context";
-import movie from "@/app/movie";
 
 interface Movie {
-  id: string;
+  id: string | number;
   title: string;
   year: string;
   image: any;
 }
 
 const Home = () => {
-  const [movies, setMovies] = useState<Movie[]>(movie);
+  const router = useRouter();
+  const [movies, setMovies] = useState<Movie[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -29,9 +31,45 @@ const Home = () => {
   const API_KEY = "c929301e";
   const BASE_URL = "https://www.omdbapi.com/";
 
+ const fetchCurrentYearMovies = async () => {
+      const currentYear = new Date().getFullYear();
+      setLoading(true);
+      setError("");
+
+      try {
+        const response = await fetch(
+          `${BASE_URL}?apikey=${API_KEY}&s=movie&type=movie&y=${currentYear}`
+        );
+        const data = await response.json();
+
+        if (data.Response === "True") {
+          const newMovies: Movie[] = data.Search.map((item: any) => ({
+            id: item.imdbID,
+            title: item.Title,
+            year: item.Year,
+            image: item.Poster !== "N/A" ? item.Poster : null,
+          }));
+          setMovies(newMovies);
+        } else {
+          // Fallback to default movies if no current year movies found
+          setMovies(movies);
+        }
+      } catch (err) {
+        console.error("Fetch error:", err);
+        // Fallback to default movies on error
+        setMovies(movies);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+  useEffect(() => {
+    fetchCurrentYearMovies();
+  }, []);
+
   const handleMovieSearch = async () => {
     if (!searchTerm.trim()) {
-      setMovies(movie);
+      setMovies([]);
       setError("");
       return;
     }
@@ -68,21 +106,24 @@ const Home = () => {
 
   const renderMovieItem = ({ item }: { item: Movie }) => (
     <View style={styles.movieCard}>
-      <View>
-        <Image
-          source={
-            typeof item.image === "string"
-              ? { uri: item.image }
-              : item.image 
-          }
-          style={styles.movieImage}
-          resizeMode="cover"
-        />
-      </View>
+      <Image
+        source={
+          typeof item.image === "string"
+            ? { uri: item.image }
+            : item.image 
+        }
+        style={styles.movieImage}
+        resizeMode="cover"
+      />
       <View style={styles.movieInfo}>
-        <Text style={styles.movieTitle}>{item.title}</Text>
-        <Text style={styles.movieYear}>{item.year}</Text>
-        <TouchableOpacity style={styles.viewdetails}>
+        <View>
+          <Text style={styles.movieTitle} numberOfLines={2}>{item.title}</Text>
+          <Text style={styles.movieYear}>{item.year}</Text>
+        </View>
+        <TouchableOpacity 
+          style={styles.viewdetails}
+          onPress={() => router.push({ pathname: "/details", params: { id: item.id } })}
+        >
           <Text style={styles.buttonText}>View Details</Text>
         </TouchableOpacity>
       </View>
@@ -92,37 +133,38 @@ const Home = () => {
   return (
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.container}>
-        <TextInput
-          placeholder="Search for movies..."
-          placeholderTextColor="#aaa"
-          value={searchTerm}
-          onChangeText={setSearchTerm}
-          style={styles.input}
-          onSubmitEditing={handleMovieSearch}
-          returnKeyType="search"
-        />
-        <TouchableOpacity style={styles.button} onPress={handleMovieSearch}>
-          <Text style={styles.buttonText}>Search Movies</Text>
-        </TouchableOpacity>
+        <Text style={styles.headerTitle}>Movie Search</Text>
+        <View style={styles.searchContainer}>
+          <TextInput
+            placeholder="Search for movies..."
+            placeholderTextColor="#aaa"
+            value={searchTerm}
+            onChangeText={setSearchTerm}
+            style={styles.input}
+            onSubmitEditing={handleMovieSearch}
+            returnKeyType="search"
+          />
+          <TouchableOpacity style={styles.searchButton} onPress={handleMovieSearch}>
+            <Text style={styles.searchButtonText}>Search</Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
       {loading ? (
-        <ActivityIndicator size="large" color="#8A63FF" style={{ marginTop: 20 }} />
+        <ActivityIndicator size="large" color="#8A63FF" style={{ marginTop: 40 }} />
       ) : error ? (
         <Text style={styles.errorText}>{error}</Text>
       ) : movies.length === 0 ? (
         <Text style={styles.errorText}>No movies found. Try another search.</Text>
       ) : (
-        <View style={styles.cardbox}>
-          <FlatList
-            data={movies}
-            keyExtractor={(item) => item.id}
-            renderItem={renderMovieItem}
-            showsVerticalScrollIndicator={false}
-            contentContainerStyle={{ paddingBottom: 220 }}
-          />
-        </View>
-      )}
+        <FlatList
+          data={movies}
+          keyExtractor={(item) => item.id.toString()}
+          renderItem={renderMovieItem}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.listContainer}
+        />
+      )};
     </SafeAreaView>
   );
 };
@@ -135,73 +177,92 @@ const styles = StyleSheet.create({
     backgroundColor: "#0A071E",
   },
   container: {
-    width: "90%",
-    alignSelf: "center",
-    marginTop: 60,
+    paddingHorizontal: 20,
+    paddingTop: 20,
+    paddingBottom: 10,
+  },
+  headerTitle: {
+    fontSize: 32,
+    fontWeight: "bold",
+    color: "#fff",
+    marginBottom: 20,
+  },
+  searchContainer: {
+    flexDirection: "row",
+    gap: 10,
   },
   input: {
+    flex: 1,
     backgroundColor: "#1F1B38",
     color: "white",
-    paddingVertical: 18,
+    paddingVertical: 12,
     paddingHorizontal: 15,
-    borderRadius: 10,
-    fontSize: 18,
+    borderRadius: 12,
+    fontSize: 16,
+    borderWidth: 1,
+    borderColor: "#332E54",
   },
-  button: {
-    marginTop: 30,
+  searchButton: {
     backgroundColor: "#8A63FF",
-    paddingVertical: 18,
-    borderRadius: 20,
+    paddingHorizontal: 20,
+    borderRadius: 12,
+    justifyContent: "center",
     alignItems: "center",
   },
-  buttonText: {
-    color: "black",
-    fontWeight: "900",
-    fontSize: 18,
+  searchButtonText: {
+    color: "#fff",
+    fontWeight: "600",
+    fontSize: 16,
   },
-  cardbox: {
-    marginTop: 40,
-    width: "90%",
-    alignSelf: "center",
-    flex: 1,
+  listContainer: {
+    padding: 20,
+    paddingBottom: 100,
   },
   movieCard: {
     flexDirection: "row",
-    marginBottom: 25,
+    backgroundColor: "#151226",
+    borderRadius: 16,
+    marginBottom: 20,
+    overflow: "hidden",
+    borderWidth: 1,
+    borderColor: "#2A2640",
   },
   movieImage: {
-    width: 200,
-    height: 200,
-    borderRadius: 10,
-    marginRight: 20,
+    width: 120,
+    height: 180,
     backgroundColor: "#1F1B38",
   },
   movieInfo: {
-    justifyContent: "center",
-    gap: 22,
     flex: 1,
+    padding: 15,
+    justifyContent: "space-between",
   },
   movieTitle: {
-    fontSize: 24,
-    fontWeight: "300",
+    fontSize: 18,
+    fontWeight: "bold",
     color: "white",
+    marginBottom: 5,
   },
   movieYear: {
-    fontSize: 18,
-    fontWeight: "100",
-    color: "white",
+    fontSize: 14,
+    color: "#aaa",
   },
   viewdetails: {
     backgroundColor: "#8A63FF",
-    width: "60%",
-    paddingVertical: 12,
-    borderRadius: 10,
+    paddingVertical: 10,
+    borderRadius: 8,
     alignItems: "center",
+    marginTop: 10,
+  },
+  buttonText: {
+    color: "white",
+    fontWeight: "600",
+    fontSize: 14,
   },
   errorText: {
-    color: "white",
+    color: "#aaa",
     textAlign: "center",
-    marginTop: 20,
+    marginTop: 40,
     fontSize: 16,
   },
 });

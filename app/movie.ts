@@ -13,35 +13,34 @@ type move = {
   id: number;
   title: string;
   year: string;
-  image: string;
+  image: any;
 };
 
 const movie: move[] = [
   {
     id: 1,
     title: "Take Care of You",
-    year: "Admina Thembi",
+    year: "2023",
     image: care,
   },
   {
     id: 2,
     title: "The stranger inside You",
-    year: "Jeane Lebras",
+    year: "2024",
     image: strange,
   },
   {
     id: 3,
     title: "Edwall of Beauty mind",
-    year: "Jacob Givson",
+    year: "2022",
     image: edwall,
   },
   {
     id: 4,
     title: "Edwall of Beauty mind",
-    year: "Jacob Givson",
+    year: "2022",
     image: edwall,
   },
-  
 ];
 
 export default movie;
